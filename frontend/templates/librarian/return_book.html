@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{% block title %}Process Book Return & Fine Calculation | Central Library{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <a href="{% url 'issue_records' %}" class="btn btn-outline-secondary btn-sm mb-2">
+                    <i class="bi bi-arrow-left me-1"></i> Back to Transactions
+                </a>
+                <h2 class="fw-bold page-header-title mb-0">Process Book Return</h2>
+                <p class="text-muted small mb-0">Inspect book, verify due date, and settle any overdue fine</p>
+            </div>
+        </div>
+
+        <!-- Issue Details Card -->
+        <div class="card border-0 shadow-sm bg-white p-4 mb-4">
+            <h5 class="fw-bold text-dark mb-3"><i class="bi bi-info-circle me-2 text-primary"></i>Loan Record Details</h5>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <small class="text-muted d-block text-uppercase">Book Title</small>
+                    <span class="fw-bold fs-6 text-dark">{{ record.book.title }}</span>
+                    <small class="d-block text-muted">Author: {{ record.book.author }} &bull; ISBN: {{ record.book.isbn }}</small>
+                </div>
+                <div class="col-md-6">
+                    <small class="text-muted d-block text-uppercase">Borrowed By</small>
+                    <span class="fw-bold fs-6 text-dark">{{ record.student.get_full_name|default:record.student.username }}</span>
+                    <small class="d-block text-muted">ID: {{ record.student.profile.student_id }} &bull; Dept: {{ record.student.profile.department }}</small>
+                </div>
+                <div class="col-sm-4">
+                    <small class="text-muted d-block text-uppercase">Issued Date</small>
+                    <span class="fw-semibold">{{ record.issue_date|date:"d M Y" }}</span>
+                </div>
+                <div class="col-sm-4">
+                    <small class="text-muted d-block text-uppercase">Scheduled Due Date</small>
+                    <span class="fw-semibold {% if overdue_days > 0 %}text-danger{% endif %}">
+                        {{ record.due_date|date:"d M Y" }}
+                    </span>
+                </div>
+                <div class="col-sm-4">
+                    <small class="text-muted d-block text-uppercase">Overdue Status</small>
+                    {% if overdue_days > 0 %}
+                        <span class="badge bg-danger fs-6">{{ overdue_days }} Days Overdue</span>
+                    {% else %}
+                        <span class="badge bg-success fs-6">Returned On Time (No Fine)</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Fine & Return Processing Form -->
+        <div class="card border-0 shadow-sm bg-white p-4 p-md-5">
+            <h5 class="fw-bold text-dark mb-3"><i class="bi bi-calculator me-2 text-danger"></i>Return & Fine Settlement</h5>
+
+            {% if overdue_days > 0 %}
+                <div class="alert alert-warning d-flex align-items-center gap-3 mb-4">
+                    <i class="bi bi-exclamation-triangle-fill fs-3 text-warning"></i>
+                    <div>
+                        <div class="fw-bold">Overdue Fine Calculated: ₹{{ current_fine }}</div>
+                        <small class="text-muted">Calculated as: <strong>{{ overdue_days }} days late &times; ₹5 / day = ₹{{ current_fine }}</strong></small>
+                    </div>
+                </div>
+            {% endif %}
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-muted text-uppercase">Actual Return Date *</label>
+                        {{ form.return_date }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-muted text-uppercase">Fine Amount (₹)</label>
+                        {{ form.fine_amount }}
+                        <small class="text-muted">You can adjust or waive this amount if authorized.</small>
+                    </div>
+                </div>
+
+                <div class="form-check form-switch mb-4 p-3 bg-light rounded-3 ms-0">
+                    {{ form.fine_paid }}
+                    <label class="form-check-label fw-bold ms-2" for="{{ form.fine_paid.id_for_label }}">
+                        Mark Overdue Fine as PAID
+                    </label>
+                    <small class="d-block text-muted ms-2">Check this box if student has paid the cash / online fine at the desk.</small>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label small fw-semibold text-muted text-uppercase">Condition / Return Remarks</label>
+                    {{ form.remarks }}
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 border-top pt-4">
+                    <a href="{% url 'issue_records' %}" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-success px-4 btn-lg fs-6">
+                        <i class="bi bi-check2-circle me-1"></i> Complete Book Return
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

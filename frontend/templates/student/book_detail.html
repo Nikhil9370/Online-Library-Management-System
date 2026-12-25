@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ book.title }} | Central Library{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'book_catalog' %}" class="btn btn-outline-secondary btn-sm mb-3">
+        <i class="bi bi-arrow-left me-1"></i> Back to Catalog
+    </a>
+</div>
+
+<div class="row g-4 mb-5">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4 p-md-5 bg-white">
+            <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2 rounded-pill fw-semibold">
+                    {{ book.category.name|default:"General Subject" }}
+                </span>
+
+                {% if book.available_copies > 0 %}
+                    <span class="badge bg-success px-3 py-2 rounded-pill">
+                        <i class="bi bi-check-circle me-1"></i> {{ book.available_copies }} of {{ book.total_copies }} Copies Available
+                    </span>
+                {% else %}
+                    <span class="badge bg-danger px-3 py-2 rounded-pill">
+                        <i class="bi bi-x-circle me-1"></i> All {{ book.total_copies }} Copies Currently Issued Out
+                    </span>
+                {% endif %}
+            </div>
+
+            <h2 class="fw-bold text-dark mb-2">{{ book.title }}</h2>
+            <h5 class="text-muted fw-normal mb-4"><i class="bi bi-person me-1"></i> By <strong>{{ book.author|default:"Unknown Author" }}</strong></h5>
+
+            {% if book.cover_image %}
+                <div class="mb-4 text-center bg-light p-3 rounded-3">
+                    <img src="{{ book.cover_image.url }}" alt="{{ book.title }}" class="img-fluid rounded shadow-sm" style="max-height: 280px; object-fit: contain;">
+                </div>
+            {% endif %}
+
+            <div class="bg-light p-3 rounded-3 mb-4">
+                <div class="row g-3">
+                    <div class="col-sm-6 col-md-3">
+                        <small class="text-muted d-block text-uppercase">ISBN</small>
+                        <span class="fw-semibold">{{ book.isbn }}</span>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <small class="text-muted d-block text-uppercase">Shelf Rack</small>
+                        <span class="fw-semibold text-primary"><i class="bi bi-geo-alt me-1"></i>{{ book.shelf_location|default:"A-1" }}</span>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <small class="text-muted d-block text-uppercase">Publisher</small>
+                        <span class="fw-semibold">{{ book.publisher|default:"University Press" }}</span>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <small class="text-muted d-block text-uppercase">Year</small>
+                        <span class="fw-semibold">{{ book.publication_year|default:"N/A" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <h5 class="fw-bold text-dark mb-2">Book Summary & Syllabus Reference</h5>
+            <p class="text-secondary leading-relaxed mb-4">
+                {{ book.description|default:"Comprehensive academic curriculum reference material for MCA students, covering theoretical foundations, architectural patterns, case studies, and practical programming applications." }}
+            </p>
+
+            <!-- Actions -->
+            <div class="border-top pt-4 d-flex flex-wrap gap-2 align-items-center">
+                {% if user.is_authenticated %}
+                    {% if user.is_staff or user.profile.is_librarian %}
+                        <a href="{% url 'issue_book' %}?book_id={{ book.id }}" class="btn btn-primary">
+                            <i class="bi bi-arrow-up-right-circle me-1"></i> Issue to Student
+                        </a>
+                        <a href="{% url 'edit_book' book.id %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-pencil me-1"></i> Edit Book Details
+                        </a>
+                    {% else %}
+                        {% if user_active_loan %}
+                            <div class="alert alert-info py-2 px-3 mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-info-circle-fill fs-5"></i>
+                                <div>You currently have this book checked out. Due date: <strong>{{ user_active_loan.due_date|date:"d M Y" }}</strong></div>
+                            </div>
+                        {% elif user_has_reserved %}
+                            <div class="alert alert-warning py-2 px-3 mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-bookmark-check-fill fs-5"></i>
+                                <div>You have already placed a reservation request for this book.</div>
+                            </div>
+                        {% else %}
+                            <a href="{% url 'reserve_book' book.id %}" class="btn btn-warning px-4 fw-semibold text-dark">
+                                <i class="bi bi-bookmark-plus me-1"></i> Place Reservation Request
+                            </a>
+                        {% endif %}
+
+                        {% if book.available_copies == 0 %}
+                            {% if user_has_notify %}
+                                <span class="badge bg-info-subtle text-info-emphasis border border-info px-3 py-2">
+                                    <i class="bi bi-bell-fill me-1"></i> Availability Popup Alert Active
+                                </span>
+                            {% else %}
+                                <a href="{% url 'notify_when_available' book.id %}" class="btn btn-outline-info text-dark fw-semibold">
+                                    <i class="bi bi-bell me-1"></i> Notify Me When Available
+                                </a>
+                            {% endif %}
+                        {% endif %}
+                    {% endif %}
+                {% else %}
+                    <a href="{% url 'login' %}" class="btn btn-primary">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Reserve or Borrow
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Related Books Sidebar -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm p-4 bg-white">
+            <h5 class="fw-bold mb-3"><i class="bi bi-bookmarks me-2 text-primary"></i>Related Books</h5>
+            {% if related_books %}
+                <div class="d-flex flex-column gap-3">
+                    {% for rb in related_books %}
+                        <div class="border-bottom pb-2">
+                            <a href="{% url 'book_detail' rb.id %}" class="fw-semibold text-dark text-decoration-none d-block">
+                                {{ rb.title }}
+                            </a>
+                            <small class="text-muted d-block">by {{ rb.author }}</small>
+                            <small class="badge {% if rb.available_copies > 0 %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} mt-1">
+                                {{ rb.available_copies }} copies left
+                            </small>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-muted small mb-0">No other books in this subject yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

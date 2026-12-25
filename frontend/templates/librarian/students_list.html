@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block title %}Students & Members Directory | Central Library{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <div>
+        <h2 class="fw-bold mb-0 page-header-title">Registered Students Directory</h2>
+        <p class="text-muted small mb-0">View student borrowing history, contact details, and outstanding fines</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'add_student' %}" class="btn btn-success">
+            <i class="bi bi-person-plus me-1"></i> Add Member
+        </a>
+        <a href="{% url 'issue_book' %}" class="btn btn-primary">
+            <i class="bi bi-arrow-up-right-circle me-1"></i> Issue Book to Student
+        </a>
+    </div>
+</div>
+
+<!-- Search Bar -->
+<div class="card border-0 shadow-sm p-3 mb-4 bg-white">
+    <form method="GET" class="d-flex gap-2">
+        <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by name, username, or Student ID...">
+            <button class="btn btn-primary" type="submit">Search</button>
+        </div>
+        {% if query %}
+            <a href="{% url 'students_list' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Students Directory Table -->
+<div class="card border-0 shadow-sm bg-white">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Student ID</th>
+                        <th>Full Name</th>
+                        <th>Username & Email</th>
+                        <th>Department</th>
+                        <th>Active Loans</th>
+                        <th>Fine Balance</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for stu in students %}
+                        <tr>
+                            <td class="ps-4">
+                                <span class="badge bg-light text-dark border font-monospace">{{ stu.profile.student_id|default:"N/A" }}</span>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark">{{ stu.get_full_name|default:stu.username }}</div>
+                                <small class="text-muted"><i class="bi bi-telephone me-1"></i>{{ stu.profile.phone|default:"N/A" }}</small>
+                            </td>
+                            <td>
+                                <div><code>{{ stu.username }}</code></div>
+                                <small class="text-muted">{{ stu.email|default:"No email" }}</small>
+                            </td>
+                            <td>{{ stu.profile.department }}</td>
+                            <td>
+                                <span class="badge {% if stu.profile.active_loans_count >= stu.profile.max_books_allowed %}bg-danger{% elif stu.profile.active_loans_count > 0 %}bg-primary{% else %}bg-secondary{% endif %}">
+                                    {{ stu.profile.active_loans_count }} / {{ stu.profile.max_books_allowed }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if stu.profile.total_unpaid_fine > 0 %}
+                                    <strong class="text-danger">₹{{ stu.profile.total_unpaid_fine }}</strong>
+                                {% else %}
+                                    <span class="text-success small"><i class="bi bi-check-circle me-1"></i>Clear</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'student_detail' stu.id %}" class="btn btn-outline-primary" title="View Full Ledger">
+                                        <i class="bi bi-eye me-1"></i> Ledger
+                                    </a>
+                                    {% if stu.profile.can_borrow %}
+                                        <a href="{% url 'issue_book' %}?student_id={{ stu.id }}" class="btn btn-outline-success" title="Issue Book">
+                                            <i class="bi bi-arrow-up-right"></i> Issue
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-5 text-muted">
+                                No students found.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if students.has_other_pages %}
+<nav class="d-flex justify-content-center mt-4">
+    <ul class="pagination">
+        {% if students.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ students.previous_page_number }}&q={{ query }}">&laquo; Prev</a></li>
+        {% endif %}
+        {% for num in students.paginator.page_range %}
+            {% if students.number == num %}
+                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > students.number|add:'-3' and num < students.number|add:'3' %}
+                <li class="page-item"><a class="page-link" href="?page={{ num }}&q={{ query }}">{{ num }}</a></li>
+            {% endif %}
+        {% endfor %}
+        {% if students.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ students.next_page_number }}&q={{ query }}">Next &raquo;</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+{% endblock %}
+

@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Ledger: {{ student_user.get_full_name|default:student_user.username }} | Central Library{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'students_list' %}" class="btn btn-outline-secondary btn-sm mb-3">
+        <i class="bi bi-arrow-left me-1"></i> Back to Students Directory
+    </a>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold page-header-title mb-1">{{ student_user.get_full_name|default:student_user.username }}</h2>
+            <p class="text-muted small mb-0">Student ID: <strong>{{ student_user.profile.student_id }}</strong> &bull; Department: {{ student_user.profile.department }}</p>
+        </div>
+        {% if student_user.profile.can_borrow %}
+            <a href="{% url 'issue_book' %}?student_id={{ student_user.id }}" class="btn btn-primary">
+                <i class="bi bi-arrow-up-right-circle me-1"></i> Issue Book to this Student
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Student Info Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card p-3 border-0 shadow-sm bg-white">
+            <small class="text-muted d-block text-uppercase">Email</small>
+            <span class="fw-semibold text-truncate">{{ student_user.email|default:"N/A" }}</span>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 border-0 shadow-sm bg-white">
+            <small class="text-muted d-block text-uppercase">Phone</small>
+            <span class="fw-semibold">{{ student_user.profile.phone|default:"N/A" }}</span>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 border-0 shadow-sm bg-white">
+            <small class="text-muted d-block text-uppercase">Active Loans</small>
+            <span class="fw-bold fs-5 text-primary">{{ student_user.profile.active_loans_count }} / {{ student_user.profile.max_books_allowed }}</span>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 border-0 shadow-sm bg-white">
+            <small class="text-muted d-block text-uppercase">Total Outstanding Fine</small>
+            <span class="fw-bold fs-5 {% if student_user.profile.total_unpaid_fine > 0 %}text-danger{% else %}text-success{% endif %}">
+                ₹{{ student_user.profile.total_unpaid_fine }}
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Transaction History Table -->
+<div class="card border-0 shadow-sm bg-white mb-4 p-4">
+    <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-person-gear me-2 text-primary"></i>Manage Member Account</h5>
+    <form method="POST">
+        {% csrf_token %}
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">First Name</label>
+                <input type="text" name="first_name" class="form-control" value="{{ student_user.first_name }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Last Name</label>
+                <input type="text" name="last_name" class="form-control" value="{{ student_user.last_name }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Email</label>
+                <input type="email" name="email" class="form-control" value="{{ student_user.email }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Phone</label>
+                <input type="text" name="phone" class="form-control" value="{{ student_user.profile.phone }}">
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Department</label>
+                <input type="text" name="department" class="form-control" value="{{ student_user.profile.department }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Max Books Allowed</label>
+                <input type="number" name="max_books_allowed" min="1" max="10" class="form-control" value="{{ student_user.profile.max_books_allowed }}">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" name="is_active" id="isActiveSwitch" {% if student_user.is_active %}checked{% endif %}>
+                    <label class="form-check-label small fw-semibold" for="isActiveSwitch">Active</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">Save</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="card border-0 shadow-sm bg-white mb-4">
+    <div class="card-header bg-white py-3">
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history me-2 text-primary"></i>Borrowing History & Fines</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Book Title</th>
+                        <th>Issued Date</th>
+                        <th>Due Date</th>
+                        <th>Returned Date</th>
+                        <th>Status</th>
+                        <th>Fine Amount</th>
+                        <th class="text-end pe-4">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in records %}
+                        <tr class="{% if rec.is_overdue %}table-danger table-opacity-25{% endif %}">
+                            <td class="ps-4">
+                                <a href="{% url 'book_detail' rec.book.id %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ rec.book.title }}
+                                </a>
+                                <small class="d-block text-muted">Author: {{ rec.book.author }}</small>
+                            </td>
+                            <td>{{ rec.issue_date|date:"d M Y" }}</td>
+                            <td><strong>{{ rec.due_date|date:"d M Y" }}</strong></td>
+                            <td>{{ rec.return_date|date:"d M Y"|default:"Not Returned" }}</td>
+                            <td>
+                                {% if rec.status == 'RETURNED' %}
+                                    <span class="badge bg-secondary">Returned</span>
+                                {% elif rec.is_overdue %}
+                                    <span class="badge bg-danger">Overdue ({{ rec.calculate_overdue_days }}d)</span>
+                                {% else %}
+                                    <span class="badge bg-success">Active</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if rec.effective_fine > 0 %}
+                                    <strong class="text-danger">₹{{ rec.effective_fine }}</strong>
+                                    {% if rec.fine_paid %}
+                                        <small class="badge bg-success-subtle text-success">PAID</small>
+                                    {% else %}
+                                        <small class="badge bg-danger-subtle text-danger">UNPAID</small>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted small">₹0</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                {% if rec.status == 'ISSUED' %}
+                                    <a href="{% url 'return_book_process' rec.id %}" class="btn btn-sm btn-outline-primary">Return</a>
+                                {% elif rec.effective_fine > 0 and not rec.fine_paid %}
+                                    <a href="{% url 'mark_fine_paid' rec.id %}" class="btn btn-sm btn-outline-success">Collect Fine</a>
+                                {% else %}
+                                    <span class="text-muted small">Cleared</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">No borrowing transactions on record for this student.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

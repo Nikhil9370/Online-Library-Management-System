@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+
+{% block title %}Pay Library Fine Online (Razorpay Test Mode) | Central Library{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-md-7 col-lg-6">
+        <div class="card border-0 shadow-sm bg-white overflow-hidden">
+            <div class="p-4 text-white" style="background: linear-gradient(135deg, #0f172a 0%, #1e40af 100%);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge bg-warning text-dark fw-semibold mb-2">RAZORPAY TEST MODE</span>
+                        <h4 class="fw-bold mb-0">Library Fine Payment</h4>
+                        <small class="text-light text-opacity-75">Order ID: {{ transaction.razorpay_order_id }}</small>
+                    </div>
+                    <div class="text-end">
+                        <small class="d-block text-light text-opacity-75">Amount Payable</small>
+                        <h2 class="fw-bold mb-0">₹{{ amount|floatformat:2 }}</h2>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <div class="bg-light p-3 rounded-3 mb-4 small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Book Title:</span>
+                        <strong>{{ record.book.title }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Student:</span>
+                        <strong>{{ record.student.get_full_name|default:record.student.username }} ({{ record.student.profile.student_id }})</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">Overdue Days:</span>
+                        <strong class="text-danger">{{ record.calculate_overdue_days }} days &times; ₹5/day</strong>
+                    </div>
+                </div>
+
+                {% if not demo_mode %}
+                    <div class="d-grid gap-2">
+                        <button id="rzp-button1" class="btn btn-primary btn-lg">
+                            <i class="bi bi-shield-check me-2"></i>Pay ₹{{ amount|floatformat:2 }} with Razorpay
+                        </button>
+                        <a href="{% url 'my_loans' %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+
+                    <form id="razorpay-verify-form" action="{% url 'verify_fine_payment' record.id %}" method="POST" style="display:none;">
+                        {% csrf_token %}
+                        <input type="hidden" name="razorpay_order_id" id="rzp_order_id" value="{{ transaction.razorpay_order_id }}">
+                        <input type="hidden" name="razorpay_payment_id" id="rzp_payment_id">
+                        <input type="hidden" name="razorpay_signature" id="rzp_signature">
+                    </form>
+
+                    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+                    <script>
+                        var options = {
+                            "key": "{{ razorpay_key_id }}",
+                            "amount": "{{ amount_paise }}",
+                            "currency": "INR",
+                            "name": "MCA Central Library",
+                            "description": "Overdue Fine - {{ record.book.title|escapejs }}",
+                            "order_id": "{{ transaction.razorpay_order_id }}",
+                            "handler": function (response) {
+                                document.getElementById('rzp_payment_id').value = response.razorpay_payment_id;
+                                document.getElementById('rzp_order_id').value = response.razorpay_order_id;
+                                document.getElementById('rzp_signature').value = response.razorpay_signature;
+                                document.getElementById('razorpay-verify-form').submit();
+                            },
+                            "prefill": {
+                                "name": "{{ record.student.get_full_name|default:record.student.username|escapejs }}",
+                                "email": "{{ record.student.email|escapejs }}",
+                                "contact": "{{ record.student.profile.phone|escapejs }}"
+                            },
+                            "theme": { "color": "#1e40af" }
+                        };
+                        var rzp1 = new Razorpay(options);
+                        document.getElementById('rzp-button1').onclick = function (e) {
+                            rzp1.open();
+                            e.preventDefault();
+                        }
+                    </script>
+                {% else %}
+                    <!-- Interactive Test Mode Sandbox (works offline & during classroom demo) -->
+                    <div class="alert alert-info small mb-3">
+                        <i class="bi bi-info-circle-fill me-1"></i>
+                        Running in <strong>Razorpay Test Sandbox</strong> (no live merchant keys required). Select a test payment method to simulate checkout.
+                    </div>
+
+                    <form action="{% url 'verify_fine_payment' record.id %}" method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="razorpay_order_id" value="{{ transaction.razorpay_order_id }}">
+
+                        <label class="form-label small fw-bold text-uppercase text-muted">Choose Test Payment Method</label>
+                        <div class="list-group mb-4">
+                            <label class="list-group-item d-flex align-items-center gap-2">
+                                <input class="form-check-input me-1" type="radio" name="test_method" value="UPI (Razorpay Test)" checked>
+                                <i class="bi bi-qr-code text-primary fs-5"></i>
+                                <div>
+                                    <div class="fw-semibold">UPI / QR (success@razorpay)</div>
+                                    <small class="text-muted">Instant test UPI payment</small>
+                                </div>
+                            </label>
+                            <label class="list-group-item d-flex align-items-center gap-2">
+                                <input class="form-check-input me-1" type="radio" name="test_method" value="Test Card (Razorpay Test)">
+                                <i class="bi bi-credit-card text-success fs-5"></i>
+                                <div>
+                                    <div class="fw-semibold">Test Debit / Credit Card</div>
+                                    <small class="text-muted">Visa / RuPay test card simulation</small>
+                                </div>
+                            </label>
+                            <label class="list-group-item d-flex align-items-center gap-2">
+                                <input class="form-check-input me-1" type="radio" name="test_method" value="Netbanking (Razorpay Test)">
+                                <i class="bi bi-bank text-info fs-5"></i>
+                                <div>
+                                    <div class="fw-semibold">Netbanking (Test Bank)</div>
+                                    <small class="text-muted">Simulated bank authorization</small>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="bi bi-lock-fill me-1"></i> Simulate Pay ₹{{ amount|floatformat:2 }} Now
+                            </button>
+                            <a href="{% url 'my_loans' %}" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

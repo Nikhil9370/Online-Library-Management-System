@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Books Inventory | Central Library{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <div>
+        <h2 class="fw-bold mb-0 page-header-title">Books Inventory Management</h2>
+        <p class="text-muted small mb-0">Total of <strong>{{ total_count }}</strong> cataloged title{{ total_count|pluralize }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'add_book' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle me-1"></i> Add New Book
+        </a>
+        <a href="{% url 'manage_categories' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-tags me-1"></i> Categories
+        </a>
+    </div>
+</div>
+
+<!-- Search & Category Filter -->
+<div class="card border-0 shadow-sm p-3 mb-4 bg-white">
+    <form method="GET">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by title, author, or ISBN...">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <select name="category" class="form-select">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
+                            {{ cat.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100">Filter</button>
+                {% if query or selected_category %}
+                    <a href="{% url 'manage_books' %}" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+                {% endif %}
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Books Inventory Table -->
+<div class="card border-0 shadow-sm bg-white">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Title & Author</th>
+                        <th>ISBN</th>
+                        <th>Category</th>
+                        <th>Copies (Avail / Total)</th>
+                        <th>Shelf Rack</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for book in books %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="d-flex align-items-center gap-2">
+                                    {% if book.cover_image %}
+                                        <img src="{{ book.cover_image.url }}" alt="" class="rounded border" style="width: 34px; height: 44px; object-fit: cover;">
+                                    {% endif %}
+                                    <div>
+                                        <a href="{% url 'book_detail' book.id %}" class="fw-bold text-dark text-decoration-none">
+                                            {{ book.title }}
+                                        </a>
+                                        <small class="d-block text-muted">{{ book.author|default:"Unknown Author" }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><code>{{ book.isbn }}</code></td>
+                            <td><span class="badge bg-light text-dark border">{{ book.category.name|default:"Unassigned" }}</span></td>
+                            <td>
+                                {% if book.available_copies > 0 %}
+                                    <span class="badge bg-success-subtle text-success">
+                                        {{ book.available_copies }} / {{ book.total_copies }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger">
+                                        0 / {{ book.total_copies }} (Out of Stock)
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary-subtle text-secondary">
+                                    <i class="bi bi-geo-alt me-1"></i>{{ book.shelf_location|default:"N/A" }}
+                                </span>
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="btn-group btn-group-sm">
+                                    {% if book.available_copies > 0 %}
+                                        <a href="{% url 'issue_book' %}?book_id={{ book.id }}" class="btn btn-outline-primary" title="Issue Book">
+                                            <i class="bi bi-arrow-up-right"></i> Issue
+                                        </a>
+                                    {% endif %}
+                                    <a href="{% url 'edit_book' book.id %}" class="btn btn-outline-secondary" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <a href="{% url 'delete_book' book.id %}" class="btn btn-outline-danger" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                No books found matching your criteria.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if books.has_other_pages %}
+<nav class="d-flex justify-content-center mt-4">
+    <ul class="pagination">
+        {% if books.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ books.previous_page_number }}&q={{ query }}&category={{ selected_category }}">&laquo; Prev</a></li>
+        {% endif %}
+        {% for num in books.paginator.page_range %}
+            {% if books.number == num %}
+                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > books.number|add:'-3' and num < books.number|add:'3' %}
+                <li class="page-item"><a class="page-link" href="?page={{ num }}&q={{ query }}&category={{ selected_category }}">{{ num }}</a></li>
+            {% endif %}
+        {% endfor %}
+        {% if books.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ books.next_page_number }}&q={{ query }}&category={{ selected_category }}">Next &raquo;</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+{% endblock %}
+

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }} | Central Library{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card border-0 shadow-sm p-4 p-md-5 bg-white">
+            <div class="text-center mb-4">
+                <div class="bg-primary bg-opacity-10 text-primary d-inline-flex p-3 rounded-circle mb-3">
+                    <i class="bi {{ icon_class }} fs-2"></i>
+                </div>
+                <h3 class="fw-bold mb-1">{{ heading }}</h3>
+                {% if subtitle %}
+                    <p class="text-muted small mb-0">{{ subtitle }}</p>
+                {% endif %}
+            </div>
+
+            {% if validlink is False %}
+                <div class="alert alert-danger">This password reset link is invalid or has expired.</div>
+                <a href="{% url 'password_reset' %}" class="btn btn-outline-primary w-100">Request a New Link</a>
+            {% else %}
+                <form method="POST">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger small">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">{{ field.label }}</label>
+                            <input type="{{ field.field.widget.input_type|default:'text' }}"
+                                   name="{{ field.html_name }}"
+                                   id="{{ field.id_for_label }}"
+                                   value="{{ field.value|default:'' }}"
+                                   class="form-control"
+                                   {% if field.field.required %}required{% endif %}>
+                            {% if field.errors %}
+                                <div class="text-danger small mt-1">{{ field.errors }}</div>
+                            {% endif %}
+                            {% if field.help_text %}
+                                <small class="text-muted d-block mt-1">{{ field.help_text|safe }}</small>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+
+                    <div class="d-grid mt-4">
+                        <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+                    </div>
+                </form>
+
+                {% if show_login_link %}
+                    <div class="text-center mt-3">
+                        <a href="{% url 'login' %}" class="small text-decoration-none">Back to Sign In</a>
+                    </div>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

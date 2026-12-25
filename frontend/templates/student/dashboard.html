@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+
+{% block title %}My Student Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <div>
+        <span class="badge badge-student px-3 py-1 mb-2">Student Portal</span>
+        <h2 class="fw-bold mb-0 page-header-title">Welcome, {{ user.first_name|default:user.username }}!</h2>
+        <p class="text-muted small mb-0">Roll / Student ID: <strong>{{ user.profile.student_id }}</strong> &bull; Department: {{ user.profile.department }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'book_catalog' %}" class="btn btn-primary">
+            <i class="bi bi-search me-1"></i> Browse Library Catalog
+        </a>
+        <a href="{% url 'my_loans' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-clock-history me-1"></i> Loan History
+        </a>
+    </div>
+</div>
+
+<!-- Student Stats Cards -->
+<div class="row g-3 mb-4">
+    <!-- Active Loans Quota -->
+    <div class="col-sm-6 col-lg-3">
+        <div class="card h-100 p-3 border-start border-4 border-primary">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small fw-semibold text-uppercase">Books Borrowed</span>
+                    <h3 class="fw-bold mb-0 text-dark">{{ active_loans_count }} / {{ max_books }}</h3>
+                    <small class="text-muted">{{ remaining_quota }} quota remaining</small>
+                </div>
+                <div class="text-primary bg-primary bg-opacity-10 p-3 rounded-circle">
+                    <i class="bi bi-journal-check fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overdue Alert -->
+    <div class="col-sm-6 col-lg-3">
+        <div class="card h-100 p-3 border-start border-4 {% if overdue_count > 0 %}border-danger bg-danger-subtle bg-opacity-10{% else %}border-success{% endif %}">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small fw-semibold text-uppercase">Overdue Books</span>
+                    <h3 class="fw-bold mb-0 {% if overdue_count > 0 %}text-danger{% else %}text-success{% endif %}">
+                        {{ overdue_count }}
+                    </h3>
+                    <small class="text-muted">{% if overdue_count > 0 %}Immediate return required{% else %}All loans on track{% endif %}</small>
+                </div>
+                <div class="{% if overdue_count > 0 %}text-danger bg-danger bg-opacity-10{% else %}text-success bg-success bg-opacity-10{% endif %} p-3 rounded-circle">
+                    <i class="bi bi-exclamation-triangle fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Outstanding Fines -->
+    <div class="col-sm-6 col-lg-3">
+        <div class="card h-100 p-3 border-start border-4 {% if total_unpaid_fine > 0 %}border-warning bg-warning-subtle bg-opacity-10{% else %}border-secondary{% endif %}">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small fw-semibold text-uppercase">Unpaid Fine</span>
+                    <h3 class="fw-bold mb-0 text-dark">₹{{ total_unpaid_fine }}</h3>
+                    <small class="text-muted">Rate: ₹5 per late day</small>
+                </div>
+                <div class="text-warning bg-warning bg-opacity-10 p-3 rounded-circle">
+                    <i class="bi bi-cash-coin fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Reservations -->
+    <div class="col-sm-6 col-lg-3">
+        <div class="card h-100 p-3 border-start border-4 border-info">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small fw-semibold text-uppercase">Book Requests</span>
+                    <h3 class="fw-bold mb-0 text-dark">{{ reservations.count }}</h3>
+                    <small class="text-muted">Pending reservations</small>
+                </div>
+                <div class="text-info bg-info bg-opacity-10 p-3 rounded-circle">
+                    <i class="bi bi-bookmark-plus fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Active Borrowings Table -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-book me-2 text-primary"></i>Currently Borrowed Books</h5>
+            <small class="text-muted">Books you need to return to the library desk</small>
+        </div>
+        <span class="badge bg-primary rounded-pill">{{ active_loans_count }} Active</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Book Title & Author</th>
+                        <th>Issued On</th>
+                        <th>Due Date</th>
+                        <th>Status / Overdue</th>
+                        <th>Fine Accrued</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in active_loans %}
+                        <tr class="{% if loan.is_overdue %}table-danger table-opacity-25{% endif %}">
+                            <td class="ps-4">
+                                <div class="fw-bold text-dark">{{ loan.book.title }}</div>
+                                <small class="text-muted">by {{ loan.book.author }} &bull; ISBN: {{ loan.book.isbn }}</small>
+                            </td>
+                            <td>{{ loan.issue_date|date:"d M Y" }}</td>
+                            <td>
+                                <strong>{{ loan.due_date|date:"d M Y" }}</strong>
+                            </td>
+                            <td>
+                                {% if loan.is_overdue %}
+                                    <span class="badge bg-danger">
+                                        <i class="bi bi-clock-history me-1"></i>Overdue ({{ loan.calculate_overdue_days }} days)
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-success">
+                                        <i class="bi bi-check-circle me-1"></i>Active Loan
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if loan.effective_fine > 0 %}
+                                    <span class="badge bg-danger text-light fs-6">₹{{ loan.effective_fine }}</span>
+                                    {% if loan.fine_paid %}
+                                        <small class="d-block text-success small fw-bold">Paid</small>
+                                    {% else %}
+                                        <small class="d-block text-danger small">Unpaid</small>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted small">₹0.00</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-flex justify-content-end gap-1 flex-wrap">
+                                    {% if loan.effective_fine > 0 and not loan.fine_paid %}
+                                        <a href="{% url 'pay_fine_checkout' loan.id %}" class="btn btn-sm btn-danger">
+                                            <i class="bi bi-credit-card me-1"></i>Pay Online
+                                        </a>
+                                    {% elif not loan.is_overdue %}
+                                        <a href="{% url 'renew_book' loan.id %}" class="btn btn-sm btn-outline-primary" title="Extend due date by 7 days">
+                                            <i class="bi bi-arrow-clockwise me-1"></i>Renew (+7d)
+                                        </a>
+                                    {% endif %}
+                                    <a href="{% url 'export_receipt_pdf' loan.id %}" class="btn btn-sm btn-outline-secondary" title="Download PDF Receipt">
+                                        <i class="bi bi-file-earmark-pdf"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-book-half fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                                You do not have any books currently checked out.
+                                <div class="mt-2">
+                                    <a href="{% url 'book_catalog' %}" class="btn btn-sm btn-outline-primary">Browse Catalog</a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Student Book Reservations Status -->
+{% if reservations %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3">
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-bookmark-check me-2 text-info"></i>Your Book Reservations</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Book Title</th>
+                        <th>Requested Date</th>
+                        <th>Status</th>
+                        <th class="text-end pe-4">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for res in reservations %}
+                        <tr>
+                            <td class="ps-4 fw-semibold">{{ res.book.title }}</td>
+                            <td>{{ res.request_date|date:"d M Y, h:i A" }}</td>
+                            <td>
+                                {% if res.status == 'PENDING' %}
+                                    <span class="badge bg-warning text-dark">Pending Approval</span>
+                                {% elif res.status == 'APPROVED' %}
+                                    <span class="badge bg-success">Ready at Library Desk</span>
+                                {% elif res.status == 'FULFILLED' %}
+                                    <span class="badge bg-info">Fulfilled (Checked Out)</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ res.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'book_detail' res.book.id %}" class="btn btn-light border">View Book</a>
+                                    {% if res.status == 'PENDING' %}
+                                        <a href="{% url 'cancel_reservation' res.id %}" class="btn btn-outline-danger" onclick="return confirm('Cancel this reservation?')">Cancel</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+

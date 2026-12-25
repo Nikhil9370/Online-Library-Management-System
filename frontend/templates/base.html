@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Online Library Management System{% endblock %} | MCA Central Library</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #1e40af;
+            --primary-dark: #1e3a8a;
+            --primary-light: #3b82f6;
+            --accent: #f59e0b;
+            --dark-surface: #0f172a;
+            --card-border: #e2e8f0;
+            --body-bg: #f8fafc;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--body-bg);
+            color: #334155;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .navbar-custom {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            color: #ffffff !important;
+        }
+        .navbar-brand .brand-icon {
+            color: #60a5fa;
+        }
+        .nav-link {
+            font-weight: 500;
+            color: #cbd5e1 !important;
+            transition: all 0.2s ease;
+            padding: 0.5rem 0.85rem !important;
+            border-radius: 6px;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #ffffff !important;
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .btn-primary {
+            background-color: #2563eb;
+            border-color: #2563eb;
+            font-weight: 500;
+            padding: 0.5rem 1.25rem;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover {
+            background-color: #1d4ed8;
+            border-color: #1d4ed8;
+            transform: translateY(-1px);
+        }
+        .card {
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+            transition: all 0.2s ease;
+        }
+        .card:hover {
+            box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.06);
+        }
+        .stat-card {
+            border-radius: 12px;
+            border: none;
+            overflow: hidden;
+            position: relative;
+        }
+        .stat-icon {
+            font-size: 2.25rem;
+            opacity: 0.85;
+        }
+        .badge-role {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 0.35rem 0.65rem;
+            border-radius: 20px;
+        }
+        .badge-student {
+            background-color: #e0f2fe;
+            color: #0369a1;
+            font-weight: 600;
+        }
+        .badge-librarian {
+            background-color: #fef3c7;
+            color: #b45309;
+            font-weight: 600;
+        }
+        .table thead th {
+            background-color: #f1f5f9;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.82rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        footer {
+            margin-top: auto;
+            background-color: #0f172a;
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+        .page-header-title {
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.5px;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+    <!-- Main Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top py-2">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'home' %}">
+                <i class="bi bi-book-half brand-icon fs-4"></i>
+                <div>
+                    <span>Central Library</span>
+                    <small class="d-block text-secondary" style="font-size: 0.68rem; font-weight: normal; letter-spacing: 0.5px;">MCA PROJECT SYSTEM</small>
+                </div>
+            </a>
+            
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'home' %}">
+                            <i class="bi bi-house-door me-1"></i>Home
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'book_catalog' %}">
+                            <i class="bi bi-journal-bookmark me-1"></i>Catalog
+                        </a>
+                    </li>
+
+                    {% if user.is_authenticated %}
+                        {% if user.is_staff or user.is_superuser or user.profile.is_librarian %}
+                            <!-- Librarian Menu -->
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle text-warning" href="#" role="button" data-bs-toggle="dropdown">
+                                    <i class="bi bi-shield-lock me-1"></i>Librarian Portal
+                                </a>
+                                <ul class="dropdown-menu shadow-sm">
+                                    <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="bi bi-speedometer2 me-2"></i>Admin Dashboard</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'manage_books' %}"><i class="bi bi-collection me-2"></i>Manage Books</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'add_book' %}"><i class="bi bi-plus-circle me-2"></i>Add New Book</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" href="{% url 'issue_book' %}"><i class="bi bi-arrow-up-right-circle text-primary me-2"></i>Issue Book</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'issue_records' %}"><i class="bi bi-clock-history me-2"></i>Issue / Return Records</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'reservations_list' %}"><i class="bi bi-bookmark-check me-2"></i>Reservations</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" href="{% url 'students_list' %}"><i class="bi bi-people me-2"></i>Students / Members</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'manage_categories' %}"><i class="bi bi-tags me-2"></i>Categories</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'manage_authors' %}"><i class="bi bi-pen me-2"></i>Authors</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'reports_dashboard' %}"><i class="bi bi-file-earmark-bar-graph text-success me-2"></i>Excel / PDF Reports</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" href="/api/" target="_blank"><i class="bi bi-braces me-2"></i>REST API (DRF)</a></li>
+                                    <li><a class="dropdown-item" href="/django-admin/" target="_blank"><i class="bi bi-gear me-2"></i>Django Admin</a></li>
+                                </ul>
+                            </li>
+                        {% else %}
+                            <!-- Student Menu -->
+                            <li class="nav-item">
+                                <a class="nav-link" href="{% url 'student_dashboard' %}">
+                                    <i class="bi bi-grid me-1"></i>My Dashboard
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{% url 'my_loans' %}">
+                                    <i class="bi bi-clock-history me-1"></i>My Borrowings & Fines
+                                </a>
+                            </li>
+                        {% endif %}
+                    {% endif %}
+                </ul>
+
+                <!-- User Session / Login -->
+                <ul class="navbar-nav ms-auto align-items-center gap-2">
+                    {% if user.is_authenticated %}
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle d-flex align-items-center gap-2 py-1" href="#" role="button" data-bs-toggle="dropdown">
+                                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; font-weight: 600;">
+                                    {{ user.first_name|default:user.username|make_list|first|upper }}
+                                </div>
+                                <div class="text-start d-none d-md-block">
+                                    <div class="lh-1 text-white" style="font-size: 0.88rem;">{{ user.first_name|default:user.username }}</div>
+                                    <small class="badge {% if user.is_staff or user.profile.is_librarian %}badge-librarian{% else %}badge-student{% endif %} badge-role p-1 mt-1">
+                                        {% if user.is_staff or user.profile.is_librarian %}LIBRARIAN{% else %}STUDENT{% endif %}
+                                    </small>
+                                </div>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                <li>
+                                    <div class="px-3 py-2 border-bottom">
+                                        <div class="fw-bold">{{ user.get_full_name|default:user.username }}</div>
+                                        <div class="text-muted small">
+                                            {% if user.profile %}ID: {{ user.profile.student_id }}{% endif %}
+                                        </div>
+                                    </div>
+                                </li>
+                                {% if not user.is_staff and not user.profile.is_librarian %}
+                                    <li><a class="dropdown-item" href="{% url 'student_profile' %}"><i class="bi bi-person me-2"></i>My Profile</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'my_loans' %}"><i class="bi bi-receipt me-2"></i>Loan History</a></li>
+                                {% else %}
+                                    <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="bi bi-speedometer2 me-2"></i>Librarian Panel</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'reports_dashboard' %}"><i class="bi bi-file-earmark-bar-graph me-2"></i>Reports</a></li>
+                                {% endif %}
+                                <li><a class="dropdown-item" href="{% url 'change_password' %}"><i class="bi bi-key me-2"></i>Change Password</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <a class="dropdown-item text-danger" href="{% url 'logout' %}">
+                                        <i class="bi bi-box-arrow-right me-2"></i>Log Out
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="btn btn-outline-light btn-sm px-3" href="{% url 'login' %}">
+                                <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="btn btn-primary btn-sm px-3" href="{% url 'register' %}">
+                                <i class="bi bi-person-plus me-1"></i>Register
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Global Messages / Flash Alerts -->
+    <div class="container mt-3">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags %}{{ message.tags }}{% else %}primary{% endif %} alert-dismissible fade show shadow-sm" role="alert">
+                    {% if message.tags == 'success' %}
+                        <i class="bi bi-check-circle-fill me-2 fs-5 align-middle"></i>
+                    {% elif message.tags == 'error' or message.tags == 'danger' %}
+                        <i class="bi bi-exclamation-triangle-fill me-2 fs-5 align-middle"></i>
+                    {% elif message.tags == 'warning' %}
+                        <i class="bi bi-exclamation-circle-fill me-2 fs-5 align-middle"></i>
+                    {% else %}
+                        <i class="bi bi-info-circle-fill me-2 fs-5 align-middle"></i>
+                    {% endif %}
+                    <span class="align-middle">{{ message }}</span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="container py-4 flex-grow-1">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-4 border-top border-secondary border-opacity-25 mt-5">
+        <div class="container">
+            <div class="row align-items-center gy-3">
+                <div class="col-md-6 text-center text-md-start">
+                    <div class="d-flex align-items-center justify-content-center justify-content-md-start gap-2">
+                        <i class="bi bi-book-half text-primary fs-5"></i>
+                        <span class="fw-bold text-white">Central Library Management System</span>
+                    </div>
+                    <small class="d-block text-secondary mt-1">MCA Major Capstone Project &bull; Built with Django, SQLite & Bootstrap 5</small>
+                </div>
+                <div class="col-md-6 text-center text-md-end">
+                    <span class="badge bg-secondary text-light me-2">Overdue Fine Rate: ₹5 / Day</span>
+                    <span class="badge bg-primary text-light">Loan Duration: 14 Days</span>
+                    <p class="mb-0 text-secondary small mt-2">&copy; 2026 Developed by Nikhil Patil. All rights reserved.</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Back-in-Stock Book Availability Popup Modal -->
+    {% if user.is_authenticated and not user.is_staff and not user.profile.is_librarian %}
+    <div class="modal fade" id="stockAlertModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg overflow-hidden">
+                <div class="modal-header bg-success text-white border-0">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-bell-fill me-2"></i>Good News! Book Is Available Now
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4" id="stockAlertModalBody">
+                    {% for alert in available_stock_alerts %}
+                        <div class="border rounded-3 p-3 mb-2 bg-light d-flex justify-content-between align-items-center gap-2">
+                            <div>
+                                <div class="fw-bold text-dark">{{ alert.book.title }}</div>
+                                <small class="text-success fw-semibold d-block">
+                                    {{ alert.book.available_copies }} copy/copies back in stock &bull; Shelf: {{ alert.book.shelf_location|default:"Main Stacks" }}
+                                </small>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <a href="{% url 'dismiss_stock_alert' alert.id %}?next={% url 'book_detail' alert.book.id %}" class="btn btn-sm btn-primary">
+                                    View Book
+                                </a>
+                                <a href="{% url 'dismiss_stock_alert' alert.id %}" class="btn btn-sm btn-outline-secondary">
+                                    Dismiss
+                                </a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer bg-light border-0">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Bootstrap 5 Bundle JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    {% if user.is_authenticated and not user.is_staff and not user.profile.is_librarian %}
+    <script>
+        (function() {
+            const modalEl = document.getElementById('stockAlertModal');
+            if (!modalEl) return;
+            const modal = new bootstrap.Modal(modalEl);
+            const shownIds = new Set([{% for a in available_stock_alerts %}{{ a.id }}{% if not forloop.last %},{% endif %}{% endfor %}]);
+
+            if (shownIds.size > 0) {
+                modal.show();
+            }
+
+            // Live background check every 6 seconds so popup triggers even without page refresh
+            setInterval(async () => {
+                try {
+                    const res = await fetch("{% url 'check_stock_alerts' %}", { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const fresh = (data.alerts || []).filter(a => !shownIds.has(a.id));
+                    if (fresh.length === 0) return;
+
+                    const body = document.getElementById('stockAlertModalBody');
+                    fresh.forEach(a => {
+                        shownIds.add(a.id);
+                        const card = document.createElement('div');
+                        card.className = 'border rounded-3 p-3 mb-2 bg-light d-flex justify-content-between align-items-center gap-2';
+                        card.innerHTML = `
+                            <div>
+                                <div class="fw-bold text-dark"></div>
+                                <small class="text-success fw-semibold d-block"></small>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <a href="/notifications/${a.id}/dismiss/?next=/book/${a.book_id}/" class="btn btn-sm btn-primary">View Book</a>
+                                <a href="/notifications/${a.id}/dismiss/" class="btn btn-sm btn-outline-secondary">Dismiss</a>
+                            </div>
+                        `;
+                        card.querySelector('.fw-bold').textContent = a.book_title;
+                        card.querySelector('.text-success').textContent = `${a.available_copies} copy/copies back in stock • Shelf: ${a.shelf_location}`;
+                        body.appendChild(card);
+                    });
+                    modal.show();
+                } catch (e) {}
+            }, 6000);
+        })();
+    </script>
+    {% endif %}
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
+

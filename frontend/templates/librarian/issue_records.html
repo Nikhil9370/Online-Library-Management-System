@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block title %}Issue & Return Transaction Records | Central Library{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <div>
+        <h2 class="fw-bold mb-0 page-header-title">Issue & Return Records</h2>
+        <p class="text-muted small mb-0">Track all book circulation transactions, overdue timers, and fine receipts</p>
+    </div>
+    <div>
+        <a href="{% url 'issue_book' %}" class="btn btn-primary">
+            <i class="bi bi-arrow-up-right-circle me-1"></i> Issue New Book
+        </a>
+    </div>
+</div>
+
+<!-- Filter Tabs & Search -->
+<div class="card border-0 shadow-sm p-3 mb-4 bg-white">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-7">
+            <div class="nav nav-pills gap-1">
+                <a class="nav-link {% if status_filter == 'ALL' or not status_filter %}active{% endif %}" href="?status=ALL&q={{ query }}">All Records</a>
+                <a class="nav-link {% if status_filter == 'ISSUED' %}active{% endif %}" href="?status=ISSUED&q={{ query }}">Active Loans</a>
+                <a class="nav-link text-danger {% if status_filter == 'OVERDUE' %}active bg-danger text-white{% endif %}" href="?status=OVERDUE&q={{ query }}">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> Overdue
+                </a>
+                <a class="nav-link {% if status_filter == 'RETURNED' %}active{% endif %}" href="?status=RETURNED&q={{ query }}">Returned</a>
+                <a class="nav-link text-warning {% if status_filter == 'UNPAID_FINE' %}active bg-warning text-dark{% endif %}" href="?status=UNPAID_FINE&q={{ query }}">Unpaid Fines</a>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <form method="GET" class="d-flex gap-2">
+                <input type="hidden" name="status" value="{{ status_filter }}">
+                <div class="input-group">
+                    <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search book, student, or ID...">
+                    <button class="btn btn-outline-secondary" type="submit">Search</button>
+                </div>
+                {% if query %}
+                    <a href="?status={{ status_filter }}" class="btn btn-outline-secondary" title="Clear search"><i class="bi bi-x-lg"></i></a>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Transactions Table -->
+<div class="card border-0 shadow-sm bg-white">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Record ID</th>
+                        <th>Book</th>
+                        <th>Student Member</th>
+                        <th>Issue Date</th>
+                        <th>Due Date</th>
+                        <th>Return Date</th>
+                        <th>Status</th>
+                        <th>Fine (₹)</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in records %}
+                        <tr class="{% if rec.is_overdue %}table-danger table-opacity-25{% endif %}">
+                            <td class="ps-4 font-monospace text-muted small">#{{ rec.id }}</td>
+                            <td>
+                                <a href="{% url 'book_detail' rec.book.id %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ rec.book.title }}
+                                </a>
+                                <small class="d-block text-muted">ISBN: {{ rec.book.isbn }}</small>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">{{ rec.student.get_full_name|default:rec.student.username }}</div>
+                                <small class="text-muted">ID: {{ rec.student.profile.student_id }}</small>
+                            </td>
+                            <td>{{ rec.issue_date|date:"d M Y" }}</td>
+                            <td><strong>{{ rec.due_date|date:"d M Y" }}</strong></td>
+                            <td>
+                                {% if rec.return_date %}
+                                    {{ rec.return_date|date:"d M Y" }}
+                                {% else %}
+                                    <span class="text-muted small">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if rec.status == 'RETURNED' %}
+                                    <span class="badge bg-secondary">Returned</span>
+                                {% elif rec.is_overdue %}
+                                    <span class="badge bg-danger">Overdue ({{ rec.calculate_overdue_days }}d)</span>
+                                {% else %}
+                                    <span class="badge bg-success">Active</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if rec.effective_fine > 0 %}
+                                    <span class="fw-bold text-danger">₹{{ rec.effective_fine }}</span>
+                                    {% if rec.fine_paid %}
+                                        <small class="badge bg-success-subtle text-success d-block mt-1">PAID</small>
+                                    {% else %}
+                                        <small class="badge bg-danger-subtle text-danger d-block mt-1">UNPAID</small>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted small">₹0</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="btn-group btn-group-sm">
+                                    {% if rec.status == 'ISSUED' %}
+                                        <a href="{% url 'return_book_process' rec.id %}" class="btn btn-outline-primary" title="Process Return">
+                                            <i class="bi bi-arrow-down-left-circle me-1"></i> Return
+                                        </a>
+                                        <a href="{% url 'send_due_reminder' rec.id %}" class="btn btn-outline-warning text-dark" title="Send Due Email Reminder">
+                                            <i class="bi bi-envelope"></i>
+                                        </a>
+                                    {% endif %}
+                                    {% if rec.effective_fine > 0 and not rec.fine_paid %}
+                                        <a href="{% url 'mark_fine_paid' rec.id %}" class="btn btn-outline-success" onclick="return confirm('Confirm marking this fine of ₹{{ rec.effective_fine }} as PAID?')" title="Mark Cash Paid">
+                                            <i class="bi bi-cash me-1"></i> Collect
+                                        </a>
+                                        <a href="{% url 'pay_fine_checkout' rec.id %}" class="btn btn-outline-danger" title="Pay via Razorpay Test">
+                                            <i class="bi bi-credit-card"></i>
+                                        </a>
+                                    {% endif %}
+                                    <a href="{% url 'export_receipt_pdf' rec.id %}" class="btn btn-outline-secondary" title="Receipt PDF">
+                                        <i class="bi bi-file-earmark-pdf"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                No records found for the selected filter.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if records.has_other_pages %}
+<nav class="d-flex justify-content-center mt-4">
+    <ul class="pagination">
+        {% if records.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ records.previous_page_number }}&status={{ status_filter }}&q={{ query }}">&laquo; Prev</a></li>
+        {% endif %}
+        {% for num in records.paginator.page_range %}
+            {% if records.number == num %}
+                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > records.number|add:'-3' and num < records.number|add:'3' %}
+                <li class="page-item"><a class="page-link" href="?page={{ num }}&status={{ status_filter }}&q={{ query }}">{{ num }}</a></li>
+            {% endif %}
+        {% endfor %}
+        {% if records.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ records.next_page_number }}&status={{ status_filter }}&q={{ query }}">Next &raquo;</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+{% endblock %}
+

@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}My Borrowing History & Fines | Central Library{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold page-header-title mb-1">My Borrowing History & Fines</h2>
+    <p class="text-muted small mb-0">Complete record of your issued books, return timelines, online fine payments, and PDF receipts</p>
+</div>
+
+<div class="card border-0 shadow-sm bg-white">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Book Title & Details</th>
+                        <th>Issue Date</th>
+                        <th>Due Date</th>
+                        <th>Returned Date</th>
+                        <th>Loan Status</th>
+                        <th>Overdue / Fine</th>
+                        <th>Fine Status</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in records %}
+                        <tr class="{% if record.is_overdue %}table-danger table-opacity-25{% endif %}">
+                            <td class="ps-4">
+                                <a href="{% url 'book_detail' record.book.id %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ record.book.title }}
+                                </a>
+                                <small class="d-block text-muted">Author: {{ record.book.author }} &bull; ISBN: {{ record.book.isbn }}</small>
+                            </td>
+                            <td>{{ record.issue_date|date:"d M Y" }}</td>
+                            <td><strong>{{ record.due_date|date:"d M Y" }}</strong></td>
+                            <td>
+                                {% if record.return_date %}
+                                    {{ record.return_date|date:"d M Y" }}
+                                {% else %}
+                                    <span class="text-muted small">Not Returned</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if record.status == 'RETURNED' %}
+                                    <span class="badge bg-secondary">
+                                        <i class="bi bi-check2-all me-1"></i>Returned
+                                    </span>
+                                {% elif record.is_overdue %}
+                                    <span class="badge bg-danger">
+                                        <i class="bi bi-clock-history me-1"></i>Overdue ({{ record.calculate_overdue_days }}d)
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-success">
+                                        <i class="bi bi-book me-1"></i>Active Loan
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if record.effective_fine > 0 %}
+                                    <strong class="text-danger">₹{{ record.effective_fine }}</strong>
+                                    <small class="d-block text-muted" style="font-size: 0.75rem;">({{ record.calculate_overdue_days }} days &times; ₹5)</small>
+                                {% else %}
+                                    <span class="text-muted small">₹0.00</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if record.effective_fine > 0 %}
+                                    {% if record.fine_paid %}
+                                        <span class="badge bg-success-subtle text-success border border-success">
+                                            <i class="bi bi-check-circle me-1"></i>PAID
+                                        </span>
+                                        {% if record.payment_id %}
+                                            <small class="d-block text-muted" style="font-size: 0.7rem;">{{ record.payment_id }}</small>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="badge bg-danger-subtle text-danger border border-danger">
+                                            <i class="bi bi-exclamation-circle me-1"></i>UNPAID
+                                        </span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted small">N/A</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-flex justify-content-end gap-1 flex-wrap">
+                                    {% if record.effective_fine > 0 and not record.fine_paid %}
+                                        <a href="{% url 'pay_fine_checkout' record.id %}" class="btn btn-sm btn-danger">
+                                            <i class="bi bi-credit-card me-1"></i>Pay Online
+                                        </a>
+                                    {% elif record.status == 'ISSUED' and not record.is_overdue %}
+                                        <a href="{% url 'renew_book' record.id %}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-arrow-clockwise me-1"></i>Renew
+                                        </a>
+                                    {% endif %}
+                                    <a href="{% url 'export_receipt_pdf' record.id %}" class="btn btn-sm btn-outline-secondary" title="Download PDF Receipt">
+                                        <i class="bi bi-file-earmark-pdf me-1"></i>Receipt
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="bi bi-journal-text display-4 d-block mb-2 text-secondary opacity-50"></i>
+                                You have not borrowed any books yet.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

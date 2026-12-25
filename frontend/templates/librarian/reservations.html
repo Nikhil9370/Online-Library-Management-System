@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block title %}Book Reservations & Requests | Central Library{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <div>
+        <h2 class="fw-bold mb-0 page-header-title">Student Book Reservations</h2>
+        <p class="text-muted small mb-0">Review student requests and approve books for desk pickup</p>
+    </div>
+    <div class="btn-group">
+        <a href="{% url 'reservations_list' %}" class="btn btn-outline-secondary btn-sm {% if not status_filter %}active{% endif %}">All</a>
+        <a href="{% url 'reservations_list' %}?status=PENDING" class="btn btn-outline-warning btn-sm {% if status_filter == 'PENDING' %}active{% endif %}">Pending</a>
+        <a href="{% url 'reservations_list' %}?status=APPROVED" class="btn btn-outline-success btn-sm {% if status_filter == 'APPROVED' %}active{% endif %}">Approved</a>
+        <a href="{% url 'reservations_list' %}?status=FULFILLED" class="btn btn-outline-info btn-sm {% if status_filter == 'FULFILLED' %}active{% endif %}">Fulfilled</a>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm bg-white">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Request Date</th>
+                        <th>Book Title</th>
+                        <th>Copies Available</th>
+                        <th>Student Name & ID</th>
+                        <th>Status</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for res in reservations %}
+                        <tr>
+                            <td class="ps-4 text-muted small">{{ res.request_date|date:"d M Y, h:i A" }}</td>
+                            <td>
+                                <a href="{% url 'book_detail' res.book.id %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ res.book.title }}
+                                </a>
+                                <small class="d-block text-muted">Author: {{ res.book.author }}</small>
+                            </td>
+                            <td>
+                                {% if res.book.available_copies > 0 %}
+                                    <span class="badge bg-success-subtle text-success">{{ res.book.available_copies }} on shelf</span>
+                                {% else %}
+                                    <span class="badge bg-danger-subtle text-danger">0 on shelf</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="fw-semibold">{{ res.student.get_full_name|default:res.student.username }}</div>
+                                <small class="text-muted">ID: {{ res.student.profile.student_id }}</small>
+                            </td>
+                            <td>
+                                {% if res.status == 'PENDING' %}
+                                    <span class="badge bg-warning text-dark">Pending</span>
+                                {% elif res.status == 'APPROVED' %}
+                                    <span class="badge bg-success">Approved / Ready</span>
+                                {% elif res.status == 'FULFILLED' %}
+                                    <span class="badge bg-info">Fulfilled</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ res.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="btn-group btn-group-sm">
+                                    {% if res.status == 'PENDING' %}
+                                        <a href="{% url 'update_reservation_status' res.id 'APPROVED' %}" class="btn btn-outline-success">
+                                            <i class="bi bi-check-lg me-1"></i> Approve
+                                        </a>
+                                        <a href="{% url 'update_reservation_status' res.id 'CANCELLED' %}" class="btn btn-outline-danger">
+                                            <i class="bi bi-x-lg me-1"></i> Cancel
+                                        </a>
+                                    {% elif res.status == 'APPROVED' %}
+                                        <a href="{% url 'issue_book' %}?book_id={{ res.book.id }}&student_id={{ res.student.id }}" class="btn btn-primary">
+                                            <i class="bi bi-arrow-up-right me-1"></i> Issue Now
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                No reservations found.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
